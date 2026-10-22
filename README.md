@@ -1,67 +1,132 @@
-# Pixel Route 1
+# Context
 
-A small top-down pixel game in the style of the Game Boy Pokémon titles: you
-walk a sprite around a tile map, tramp through tall grass, and talk to people.
-No build step, no dependencies — open `index.html` in a browser.
+**AI-powered alternative to email for teams.**
 
-## Controls
+External people never get a team email address. They submit through a controlled intake portal. Context keeps a live model of what each teammate is working on, then filters, scores, and routes every request by relevance. Messages are grouped by project — not folders — and the primary interface is a conversational agent.
 
-| Action | Keys |
+## Stack
+
+- **Frontend**: Next.js (App Router) + Tailwind CSS + shadcn-style UI
+- **Backend**: Next.js Route Handlers
+- **Database**: PostgreSQL + Prisma
+- **Auth**: Auth.js / NextAuth (demo credentials + optional Google OAuth)
+- **AI**: OpenAI (structured scoring + tool-calling agent), with offline heuristics when no API key
+- **Integrations** (modular `ContextSource` registry):
+  - Manual context
+  - Google Calendar
+  - Linear (real API or demo issues)
+
+## Quick start
+
+### 1. Prerequisites
+
+- Node.js 20+
+- PostgreSQL 16+ (or Docker)
+
+```bash
+# Option A: Docker
+docker compose up -d
+
+# Option B: local Postgres — create DB/user matching .env.example
+```
+
+### 2. Install & configure
+
+```bash
+cp .env.example .env
+npm install
+npx prisma migrate dev
+npm run db:seed
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### 3. Demo login
+
+| Email | Password | Role |
+| --- | --- | --- |
+| `alex@context.local` | `demo` | Head of Product |
+| `jordan@context.local` | `demo` | Staff Engineer |
+| `sam@context.local` | `demo` | Partnerships |
+
+Public intake (no login): [http://localhost:3000/intake/surface](http://localhost:3000/intake/surface)
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | PostgreSQL connection string |
+| `AUTH_SECRET` | yes | NextAuth secret (`openssl rand -base64 32`) |
+| `AUTH_URL` / `NEXTAUTH_URL` | yes | App origin |
+| `DEMO_AUTH_ENABLED` | no | Credentials login (`true` for local) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Google login + Calendar scopes |
+| `OPENAI_API_KEY` | no | LLM scoring + agent (heuristics if empty) |
+| `OPENAI_MODEL` | no | Default `gpt-4o-mini` |
+| `LINEAR_API_KEY` | no | Live Linear sync |
+
+## Product map
+
+| Route | Purpose |
 | --- | --- |
-| Walk | Arrow keys or WASD |
-| Run | Hold Shift |
-| Talk / confirm | Z, Space or Enter |
+| `/intake/[slug]` | Public request portal |
+| `/inbox` | Project / relevance grouped views |
+| `/inbox/[id]` | Thread + AI summary + feedback + draft approval |
+| `/agent` | Conversational agent with tools |
+| `/context` | Manual focus + integration sync |
+| `/settings` | Team, members, projects |
 
-On a touch device an on-screen D-pad and A/B buttons appear instead.
+## Relevance pipeline
 
-## What's in it
+1. External submit → `POST /api/intake/[slug]`
+2. `scoreRequest()` loads `TeamMemberContext` + projects + prior feedback
+3. OpenAI JSON score **or** keyword heuristic
+4. Band actions: **HIGH** → route, **MEDIUM** → hold, **LOW** → archive
+5. Users mark relevant / not relevant → improves future scoring
 
-- **Grid movement.** You step tile to tile rather than sliding freely. Tapping a
-  new direction pivots you on the spot first, exactly like the originals.
-- **Sprite animation.** Four facings with a two-frame walk cycle, alternating
-  each step.
-- **Tall grass.** Its blades are drawn over your legs so you wade through it,
-  and there's a chance of a wild encounter on every step.
-- **Signs, doors and NPCs.** Face one and press Z. NPCs turn to look at you.
-- **A scrolling camera** that follows you and stops at the edges of the map.
+## Agent tools
 
-## How it's put together
+`search_requests`, `get_request`, `summarize_by_relevance`, `get_team_context`, `assign_request`, `move_to_project`, `draft_reply`, `archive_request`, `rescore_request`
 
-Everything renders to a 240x160 canvas — the GBA resolution — which is then
-scaled up by a whole number. That is what keeps the pixels square and crisp
-instead of blurry.
+Outbound replies are always **`PENDING_APPROVAL`** until a human approves.
 
-| File | Contents |
-| --- | --- |
-| `js/pixel.js` | Character art and the code that bakes it into sprites |
-| `js/tiles.js` | The 16x16 terrain tiles, drawn procedurally |
-| `js/world.js` | The map, its collision rules, and the interactive entities |
-| `js/game.js` | Input, movement, camera, rendering and the game loop |
+## Extending context sources
 
-### Editing the art
-
-Characters are written as rows of palette keys, so you can redraw them in place:
-
-```js
-'..KSKBBBBBKSK...'   // '.' is transparent; every other letter is a palette entry
+```ts
+// src/lib/integrations/types.ts — implement ContextSource
+// src/lib/integrations/registry.ts — register it
 ```
 
-A body is 13 rows, and the bottom three rows come from a leg set — one body
-serves the whole walk cycle. `buildCharacter()` bakes a full sheet (four
-facings x three poses) from a palette, which is how the NPC is the same art in
-different colours. Row lengths are validated at load, so a mistyped row throws
-an error instead of quietly drawing a corrupted sprite.
+Add Jira, Notion, Slack, GitHub, etc. without rewriting scoring or the agent. Store per-team config in `IntegrationConfig`.
 
-### Editing the map
-
-`MAP` in `js/world.js` is just an array of strings, one character per tile:
+## Project structure
 
 ```
-.  grass      ,  tall grass   -  path     *  flowers
-#  tree       ~  water        o  rock     f  fence
-=  signpost   R  roof         w  wall     W  window    D  door
+prisma/                 schema + migrations + seed
+src/app/                App Router pages & API routes
+src/components/         UI + inbox + agent + intake
+src/lib/ai/             scoring + agent + tools
+src/lib/integrations/   modular context sources
+src/lib/auth.ts         Auth.js config
+src/lib/db.ts           Prisma client
 ```
 
-Add a tile character to `SOLID` to make it block movement, and to `tileImage()`
-in `js/game.js` to give it a look. Signs, doors and NPCs live in `ENTITIES`
-alongside the lines they say.
+## Scripts
+
+```bash
+npm run dev          # Next.js dev server
+npm run build        # Production build
+npm run db:seed      # Sample team, context, scored requests
+npm run db:migrate   # Create / apply migrations
+```
+
+## MVP non-goals
+
+- Full bidirectional email sync
+- Autonomous outbound sending
+- Complex multi-tool realtime fans-out
+- Native mobile apps
+
+## License
+
+MIT — sandbox / testing repository.
