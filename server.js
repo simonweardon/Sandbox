@@ -21,11 +21,17 @@ const CONTENT_TYPES = {
 
 const server = http.createServer((req, res) => {
   const requested = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-  const filePath = path.join(ROOT, requested === '/' ? 'index.html' : requested);
+  // A folder path such as /salient/ serves that folder's index.html.
+  const filePath = path.join(ROOT, requested.endsWith('/') ? requested + 'index.html' : requested);
 
   // Never serve anything outside the project directory, whatever the path says.
   if (!path.resolve(filePath).startsWith(path.resolve(ROOT) + path.sep)) {
     res.writeHead(403).end('Forbidden');
+    return;
+  }
+
+  if (/^\/[^.]+[^/]$/.test(requested) && fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    res.writeHead(301, { Location: requested + '/' }).end();
     return;
   }
 

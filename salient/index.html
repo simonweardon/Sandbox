@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SALIENT — Combined Arms 1944</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Main menu -->
+<div id="menu" class="screen">
+  <div class="menu-box">
+    <h1>SALIENT</h1>
+    <div class="tag">Combined arms · Normandy 1944 · Direct control tactics</div>
+    <div class="m-grid">
+      <div><h3>Command</h3><div id="m-faction" class="opts"></div></div>
+      <div><h3>Battle size</h3><div id="m-size" class="opts"></div></div>
+      <div><h3>Enemy</h3><div id="m-diff" class="opts row3"></div>
+        <h3>Weather</h3><div id="m-tod" class="opts row2"></div></div>
+    </div>
+    <div class="m-foot">
+      <label>Map seed <input id="m-seed" type="number"></label><button id="m-reroll" class="small">↻</button>
+      <button id="m-start" class="big">Deploy</button>
+    </div>
+    <p class="blurb">Every soldier is simulated: ammunition, grenades, stance, morale and line of sight. Every tank has armour on each face, a crew, tracks, an engine and an ammo rack.
+      Knock a track off, kill the crew, then send your own men to climb in. Take villages to bleed enemy tickets, call in artillery and aircraft, and take direct control of any unit with Q.</p>
+  </div>
+</div>
+
+<div id="loading" class="screen hidden"><div class="load-box"><div class="spinner"></div><div id="load-text">Loading…</div></div></div>
+
+<!-- In-game interface -->
+<div id="hud" class="hidden">
+  <div id="top" class="panel">
+    <div class="side own"><b id="fac-name"></b><div class="tk"><i id="tk-own"></i></div><span id="tk-own-n"></span></div>
+    <div id="zones"></div>
+    <div class="side foe"><span id="tk-foe-n"></span><div class="tk"><i id="tk-foe"></i></div><b>Enemy</b></div>
+    <div class="res"><span title="Command points">⛭ <b id="cp"></b> <small id="inc"></small></span><span title="Unit limit">👥 <b id="pop"></b></span><span id="clock"></span></div>
+    <div class="topbtns"><button id="btn-shop">Reinforce <kbd>Tab</kbd></button><button id="btn-help">?</button><button id="btn-pause">☰</button></div>
+  </div>
+  <div id="log"></div>
+  <div id="bottom" class="panel">
+    <div id="mmwrap"><canvas id="minimap"></canvas></div>
+    <div id="selinfo"></div>
+    <div id="cmds"></div>
+  </div>
+  <div id="shop" class="panel hidden">
+    <div class="sh-head"><b>Reinforcements & fire support</b><span id="shop-cp"></span><button id="shop-close">✕</button></div>
+    <div id="shop-items"></div>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden"><div class="menu-box small">
+  <h2>Paused</h2>
+  <button id="resume" class="big">Resume</button>
+  <button id="restart" class="big alt">New battle</button>
+</div></div>
+
+<div id="help" class="screen hidden panel"><div class="menu-box help">
+  <button id="help-close" class="x">✕</button>
+  <h2>Field manual</h2>
+  <div class="cols">
+    <div>
+      <h4>Command</h4>
+      <p><kbd>LMB</kbd> select · drag box · <kbd>Shift</kbd> add · double-click selects all of a type on screen</p>
+      <p><kbd>RMB</kbd> move / attack / board a vehicle / garrison a building / crew an abandoned tank</p>
+      <p><kbd>Shift</kbd>+<kbd>RMB</kbd> queue waypoints · <kbd>Ctrl</kbd>+<kbd>RMB</kbd> fire at the ground · <kbd>Alt</kbd>+<kbd>RMB</kbd> move facing</p>
+      <p><kbd>F</kbd> then <kbd>RMB</kbd> attack-move (fight along the way)</p>
+      <p><kbd>Ctrl</kbd>+<kbd>1-9</kbd> set group · <kbd>1-9</kbd> recall (twice to jump)</p>
+      <h4>Soldiers</h4>
+      <p><kbd>Z</kbd> prone · <kbd>X</kbd> crouch · <kbd>C</kbd> stand · <kbd>V</kbd> automatic</p>
+      <p><kbd>G</kbd> grenade · <kbd>Shift</kbd>+<kbd>G</kbd> smoke · <kbd>H</kbd> hold fire · <kbd>E</kbd> leave vehicle/building</p>
+    </div>
+    <div>
+      <h4>Vehicles</h4>
+      <p><kbd>T</kbd> cycle AP / HE / auto · <kbd>E</kbd> unload passengers</p>
+      <p>Hit armour from the side or rear. Angled hits ricochet. Shots can kill crew, break tracks, wreck the engine or set off the ammo.</p>
+      <p>Crews bail from burning or crippled tanks. Engineers repair; any infantry can re-crew an abandoned vehicle — including the enemy's.</p>
+      <h4>Direct control <kbd>Q</kbd></h4>
+      <p>Soldier: <kbd>WASD</kbd> move, mouse aim, <kbd>LMB</kbd> fire, <kbd>R</kbd> reload.</p>
+      <p>Vehicle: <kbd>W/S</kbd> drive, <kbd>A/D</kbd> steer, mouse turret, <kbd>LMB</kbd> main gun, <kbd>RMB</kbd> machine guns.</p>
+      <h4>Camera & game</h4>
+      <p><kbd>WASD</kbd>/arrows/screen edge pan · wheel zoom · <kbd>MMB</kbd> drag · <kbd>Home</kbd> HQ · <kbd>L</kbd> find selection</p>
+      <p><kbd>Space</kbd> tactical pause · <kbd>+/-</kbd> speed · <kbd>Tab</kbd> shop · <kbd>M</kbd> mute · <kbd>Esc</kbd> menu</p>
+    </div>
+  </div>
+</div></div>
+
+<div id="end" class="screen hidden"><div class="menu-box small">
+  <h1 id="end-title"></h1>
+  <p id="end-sub"></p>
+  <table id="end-stats"></table>
+  <button id="again" class="big">New battle</button>
+</div></div>
+
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/data.js"></script>
+<script src="js/map.js"></script>
+<script src="js/art.js"></script>
+<script src="js/path.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/units.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
